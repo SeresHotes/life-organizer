@@ -22,11 +22,13 @@ type Props = {
   /** Small line above the text (e.g. which task this one follows). */
   crumb?: ReactNode
   /** If set, the editor has "Следующий шаг": a full-width form under the row adds the next task. */
-  onNext?: (text: string) => void
+  onNext?: (text: string, toToday: boolean) => void
+  /** Whether "☀ на сегодня" starts on in the next-step form. */
+  nextToday?: boolean
 }
 
 /** One- or two-line item: checkbox, clamped text (tap to edit), long press to drag. */
-export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra, action, crumb, onNext }: Props) {
+export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra, action, crumb, onNext, nextToday = false }: Props) {
   const [editing, setEditing] = useState(false)
   const [nexting, setNexting] = useState(false)
   const sphere = useStore((s) => (sphereId ? s.spheres.find((x) => x.id === sphereId) : undefined))
@@ -77,14 +79,16 @@ export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, on
       {!editing && meta && <span className="item-meta">{meta}</span>}
       {!editing && action}
     </div>
-    {nexting && onNext && <NextForm after={text} onAdd={onNext} onClose={() => setNexting(false)} />}
+    {nexting && onNext && <NextForm after={text} today={nextToday} onAdd={onNext} onClose={() => setNexting(false)} />}
     </>
   )
 }
 
 /** Full-width form under a task for its next step; Enter / "Добавить" adds, Esc / "Отмена" closes. */
-function NextForm({ after, onAdd, onClose }: { after: string; onAdd: (text: string) => void; onClose: () => void }) {
+function NextForm(props: { after: string; today: boolean; onAdd: (text: string, toToday: boolean) => void; onClose: () => void }) {
+  const { after, onAdd, onClose } = props
   const [value, setValue] = useState('')
+  const [today, setToday] = useState(props.today)
   const ref = useRef<HTMLTextAreaElement>(null)
   const done = useRef(false)
   useLayoutEffect(() => ref.current?.focus(), [])
@@ -92,7 +96,7 @@ function NextForm({ after, onAdd, onClose }: { after: string; onAdd: (text: stri
     if (done.current) return
     done.current = true
     const t = value.trim()
-    if (add && t) onAdd(t)
+    if (add && t) onAdd(t, today)
     onClose()
   }
   const keep = (e: React.PointerEvent) => e.preventDefault()
@@ -112,6 +116,17 @@ function NextForm({ after, onAdd, onClose }: { after: string; onAdd: (text: stri
         }}
         onBlur={() => finish(true)}
       />
+      <div className="sphere-chips">
+        <button
+          type="button"
+          className={'chip small' + (today ? ' active filled' : '')}
+          onPointerDown={keep}
+          onClick={() => setToday(!today)}
+        >
+          ☀ На сегодня
+        </button>
+        <span className="chips-label">{today ? 'в план дня и в список задач' : 'только в список задач'}</span>
+      </div>
       <div className="next-form-btns">
         <button className="primary" onPointerDown={keep} onClick={() => finish(true)}>
           Добавить

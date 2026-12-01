@@ -160,8 +160,11 @@ type Actions = {
   reorderRoutines: (owner: Owner, activeId: string, overId: string) => void
   // tasks (main screen or project)
   addTask: (owner: Owner, text: string, sphereId?: string | null) => string
-  /** Adds the next step of a task: it lands right after the task (in lists and in today's plan, if the task is there). */
-  addNextTask: (owner: Owner, parentId: string, text: string) => string
+  /**
+   * Adds the next step of a task right after it in its list; with `toToday` also to today's plan
+   * (right after the task if it's there, else at the end).
+   */
+  addNextTask: (owner: Owner, parentId: string, text: string, toToday: boolean) => string
   updateTask: (owner: Owner, id: string, patch: Partial<Omit<Task, 'id'>>) => void
   deleteTask: (owner: Owner, id: string) => void
   toggleTask: (owner: Owner, id: string) => void
@@ -342,7 +345,7 @@ export const useStore = create<State>()(
           })
           return id
         },
-        addNextTask: (owner, parentId, text) => {
+        addNextTask: (owner, parentId, text, toToday) => {
           const id = uid()
           const parent = listOf('tasks', owner).find((t) => t.id === parentId)
           const task: Task = { id, text, done: false, sphereId: parent?.sphereId ?? null, after: parentId }
@@ -362,13 +365,13 @@ export const useStore = create<State>()(
               keys.splice(i + 1, 0, id)
               return { mainOrder: { ...s.mainOrder, tasks: keys } }
             })
-          editToday((l) => {
-            const i = l.findIndex((x) => x.id === parentId)
-            if (i < 0) return l
-            const next = [...l]
-            next.splice(i + 1, 0, { id, type: 'task', owner, text, done: false })
-            return next
-          })
+          if (toToday)
+            editToday((l) => {
+              const next = [...l]
+              const i = l.findIndex((x) => x.id === parentId)
+              next.splice(i < 0 ? l.length : i + 1, 0, { id, type: 'task', owner, text, done: false })
+              return next
+            })
           return id
         },
         updateTask: (owner, id, patch) => {

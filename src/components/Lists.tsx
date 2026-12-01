@@ -50,27 +50,43 @@ export function TodayButton({ id, type, owner, text, done = false }: { id: strin
 }
 
 /**
- * A task, the same row on every screen (today, tasks, project, sphere): checkbox, "for today" button,
+ * A task, the same row on every screen (today and past days, tasks, project, sphere): checkbox, "for today" button,
  * and in the editor "next step". `badge` marks project tasks shown outside their project.
  */
-export function TaskRow({ owner, task: t, badge }: { owner: Owner; task: Task; badge?: ReactNode }) {
+export function TaskRow({
+  owner,
+  task: t,
+  badge,
+  done: doneOverride,
+  onToggle,
+}: {
+  owner: Owner
+  task: Task
+  badge?: ReactNode
+  /** A day's plan (today or past) passes its own mark and toggle. */
+  done?: boolean
+  onToggle?: () => void
+}) {
   const s = useStore()
+  const done = doneOverride ?? t.done
+  const inToday = useStore((st) => (st.days[dayKey(st.dayStartHour)] ?? []).some((x) => x.id === t.id))
   const prev = useStore((st) =>
     t.after ? (owner === null ? st.tasks : st.projects.find((p) => p.id === owner)?.tasks)?.find((x) => x.id === t.after) : undefined,
   )
   return (
     <ItemRow
       text={t.text}
-      done={t.done}
+      done={done}
       badge={badge}
       crumb={prev && '↳ после: ' + prev.text}
-      action={!t.done && <TodayButton id={t.id} type="task" owner={owner} text={t.text} />}
+      action={!done && !t.done && <TodayButton id={t.id} type="task" owner={owner} text={t.text} />}
       sphereId={owner === null ? t.sphereId : null}
       onSphere={owner === null ? (sphereId) => s.updateTask(owner, t.id, { sphereId }) : undefined}
-      onToggle={() => s.toggleTask(owner, t.id)}
+      onToggle={onToggle ?? (() => s.toggleTask(owner, t.id))}
       onSave={(text) => s.updateTask(owner, t.id, { text })}
       onDelete={() => s.deleteTask(owner, t.id)}
-      onNext={(text) => s.addNextTask(owner, t.id, text)}
+      onNext={(text, toToday) => s.addNextTask(owner, t.id, text, toToday)}
+      nextToday={inToday}
     />
   )
 }
