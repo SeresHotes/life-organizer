@@ -10,7 +10,7 @@ import { ThoughtsScreen } from './screens/ThoughtsScreen'
 export function App() {
   const [screen, arg] = useRoute()
   let content
-  if (screen === 'tasks') content = <TasksScreen />
+  if (screen === 'tasks') content = <TasksScreen adding={arg === 'new'} />
   else if (screen === 'thoughts') content = <ThoughtsScreen />
   else if (screen === 'projects') content = <ProjectsScreen />
   else if (screen === 'project' && arg) content = <ProjectScreen id={arg} />

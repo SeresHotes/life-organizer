@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type Task = { id: string; text: string; done: boolean; sphereId: string | null }
+/** `after` — the task this one is the next step of (same owner). */
+export type Task = { id: string; text: string; done: boolean; sphereId: string | null; after?: string | null }
 /** Free text without a checkbox; `kind` separates notes from thoughts (same behaviour, separate lists). */
 export type NoteKind = 'note' | 'thought'
 export type Note = { id: string; text: string; archived: boolean; sphereId: string | null; kind: NoteKind }
@@ -159,6 +160,11 @@ type Actions = {
   reorderRoutines: (owner: Owner, activeId: string, overId: string) => void
   // tasks (main screen or project)
   addTask: (owner: Owner, text: string, sphereId?: string | null) => string
+  /**
+   * Adds the next step of a task right after it in its list; with `toToday` also to today's plan
+   * (right after the task if it's there, else at the end).
+   */
+  addNextTask: (owner: Owner, parentId: string, text: string, toToday: boolean) => string
   updateTask: (owner: Owner, id: string, patch: Partial<Omit<Task, 'id'>>) => void
   deleteTask: (owner: Owner, id: string) => void
   toggleTask: (owner: Owner, id: string) => void
@@ -168,6 +174,8 @@ type Actions = {
   planAdd: (item: Omit<PlanItem, 'done'>, done?: boolean) => void
   planRemove: (id: string) => void
   planToggleDone: (id: string) => void
+  /** Marks an item of any day (also a past one) done / not done; a task is closed / reopened itself. */
+  planToggleDoneOn: (day: string, id: string) => void
   planReorder: (activeId: string, overId: string) => void
   // projects
   addProject: (title: string, status: Status, sphereId?: string | null) => string
@@ -337,6 +345,35 @@ export const useStore = create<State>()(
           })
           return id
         },
+        addNextTask: (owner, parentId, text, toToday) => {
+          const id = uid()
+          const parent = listOf('tasks', owner).find((t) => t.id === parentId)
+          const task: Task = { id, text, done: false, sphereId: parent?.sphereId ?? null, after: parentId }
+          editList('tasks', owner, (l) => {
+            const open = l.filter((t) => !t.done)
+            const i = open.findIndex((t) => t.id === parentId)
+            if (i >= 0) open.splice(i + 1, 0, task)
+            else if (owner === null) open.unshift(task)
+            else open.push(task)
+            return [...open, ...l.filter((t) => t.done)]
+          })
+          if (owner === null && parent && !parent.done)
+            set((s) => {
+              const keys = [...s.mainOrder.tasks]
+              const i = keys.indexOf(parentId)
+              if (i < 0) return {}
+              keys.splice(i + 1, 0, id)
+              return { mainOrder: { ...s.mainOrder, tasks: keys } }
+            })
+          if (toToday)
+            editToday((l) => {
+              const next = [...l]
+              const i = l.findIndex((x) => x.id === parentId)
+              next.splice(i < 0 ? l.length : i + 1, 0, { id, type: 'task', owner, text, done: false })
+              return next
+            })
+          return id
+        },
         updateTask: (owner, id, patch) => {
           editList('tasks', owner, (l) => l.map((t) => (t.id === id ? { ...t, ...patch } : t)))
           syncText(id, patch)
@@ -373,6 +410,19 @@ export const useStore = create<State>()(
           // a routine done today may have reopened already (hourly ones): then only the day's mark is undone
           if (r && (isRoutineDone(r, Date.now(), dayStartHour) || !item.done)) get().toggleRoutine(item.owner, id)
           else syncToday(id, { done: !item.done })
+        },
+        planToggleDoneOn: (day, id) => {
+          const { days, dayStartHour } = get()
+          if (day === dayKey(dayStartHour)) return get().planToggleDone(id)
+          const item = days[day]?.find((x) => x.id === id)
+          if (!item) return
+          const done = !item.done
+          if (item.type === 'task') {
+            const t = listOf('tasks', item.owner).find((x) => x.id === id)
+            if (t && t.done !== done) get().toggleTask(item.owner, id)
+          }
+          // a routine of a past day: only that day's mark changes
+          set((s) => ({ days: { ...s.days, [day]: s.days[day].map((x) => (x.id === id ? { ...x, done } : x)) } }))
         },
         planReorder: (a, o) => editToday((l) => reorderWithin(l, () => true, a, o)),
 

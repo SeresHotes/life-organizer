@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { routineMeta, routineReopenAt, useStore, type Note, type NoteKind, type Owner, type Project, type Routine, type Task } from '../store'
+import { dayKey, routineMeta, routineReopenAt, useStore, type Note, type NoteKind, type Owner, type Project, type Routine, type Task } from '../store'
 import { navigate, useRoutineDone } from '../hooks'
 import { SortableList } from './SortableList'
 import { IntervalChips, ItemRow } from './ItemRow'
@@ -33,39 +33,97 @@ export function ProjectBadge({ project }: { project: Project }) {
   )
 }
 
-/** A task of the main screen (owner=null) or of a project; `badge` marks project tasks shown elsewhere. */
-export function TaskRow({ owner, task: t, badge }: { owner: Owner; task: Task; badge?: ReactNode }) {
+/** "+ ☀" adds an item to today's plan, "☀ ✓" (it's there already) takes it out. */
+export function TodayButton({ id, type, owner, text, done = false }: { id: string; type: 'task' | 'routine'; owner: Owner; text: string; done?: boolean }) {
   const s = useStore()
+  const { now } = useRoutineDone()
+  const inToday = (s.days[dayKey(s.dayStartHour, new Date(now))] ?? []).some((x) => x.id === id)
+  return (
+    <button
+      className={'today-btn' + (inToday ? ' on' : '')}
+      title={inToday ? 'Убрать из сегодня' : 'Добавить в сегодня'}
+      onClick={() => (inToday ? s.planRemove(id) : s.planAdd({ id, type, owner, text }, done))}
+    >
+      {inToday ? '☀ ✓' : '+ ☀'}
+    </button>
+  )
+}
+
+/**
+ * A task, the same row on every screen (today and past days, tasks, project, sphere): checkbox, "for today" button,
+ * and in the editor "next step". `badge` marks project tasks shown outside their project.
+ */
+export function TaskRow({
+  owner,
+  task: t,
+  badge,
+  done: doneOverride,
+  onToggle,
+}: {
+  owner: Owner
+  task: Task
+  badge?: ReactNode
+  /** A day's plan (today or past) passes its own mark and toggle. */
+  done?: boolean
+  onToggle?: () => void
+}) {
+  const s = useStore()
+  const done = doneOverride ?? t.done
+  const inToday = useStore((st) => (st.days[dayKey(st.dayStartHour)] ?? []).some((x) => x.id === t.id))
+  const prev = useStore((st) =>
+    t.after ? (owner === null ? st.tasks : st.projects.find((p) => p.id === owner)?.tasks)?.find((x) => x.id === t.after) : undefined,
+  )
   return (
     <ItemRow
       text={t.text}
-      done={t.done}
+      done={done}
       badge={badge}
+      crumb={prev && '↳ после: ' + prev.text}
+      action={!done && !t.done && <TodayButton id={t.id} type="task" owner={owner} text={t.text} />}
       sphereId={owner === null ? t.sphereId : null}
       onSphere={owner === null ? (sphereId) => s.updateTask(owner, t.id, { sphereId }) : undefined}
-      onToggle={() => s.toggleTask(owner, t.id)}
+      onToggle={onToggle ?? (() => s.toggleTask(owner, t.id))}
       onSave={(text) => s.updateTask(owner, t.id, { text })}
       onDelete={() => s.deleteTask(owner, t.id)}
+      onNext={(text, toToday) => s.addNextTask(owner, t.id, text, toToday)}
+      nextToday={inToday}
     />
   )
 }
 
-/** A routine; when done shows how long until it opens again. */
-export function RoutineRow({ owner, routine: r, badge }: { owner: Owner; routine: Routine; badge?: ReactNode }) {
+/**
+ * A routine; when done shows how long until it opens again.
+ * In today's plan `done` / `onToggle` come from the day's mark (an hourly routine may have reopened since).
+ */
+export function RoutineRow({
+  owner,
+  routine: r,
+  badge,
+  done: doneOverride,
+  onToggle,
+}: {
+  owner: Owner
+  routine: Routine
+  badge?: ReactNode
+  done?: boolean
+  onToggle?: () => void
+}) {
   const s = useStore()
   const { now, dayStartHour } = useRoutineDone()
   const reopenAt = routineReopenAt(r, dayStartHour)
-  const done = reopenAt !== null && now < reopenAt
+  const resting = reopenAt !== null && now < reopenAt
+  const done = doneOverride ?? resting
   return (
     <ItemRow
       text={r.text}
       done={done}
       badge={badge}
       meta={routineMeta(r, now, dayStartHour)}
+      action={!done && <TodayButton id={r.id} type="routine" owner={owner} text={r.text} done={resting} />}
       editExtra={<IntervalChips value={r.interval} onChange={(interval) => s.updateRoutine(owner, r.id, { interval })} />}
       sphereId={owner === null ? r.sphereId : null}
       onSphere={owner === null ? (sphereId) => s.updateRoutine(owner, r.id, { sphereId }) : undefined}
-      onToggle={() => s.toggleRoutine(owner, r.id)}
+      onToggle={onToggle ?? (() => s.toggleRoutine(owner, r.id))}
       onSave={(text) => s.updateRoutine(owner, r.id, { text })}
       onDelete={() => s.deleteRoutine(owner, r.id)}
     />

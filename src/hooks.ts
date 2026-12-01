@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { isRoutineDone, useStore, type Routine } from './store'
 
@@ -36,4 +37,13 @@ export function useRoute() {
 
 export const navigate = (path: string) => {
   window.location.hash = '/' + path
+}
+
+/**
+ * Navigates and renders the new screen right inside the tap handler, so a text field focused on mount
+ * still opens the keyboard on phones (a plain hash change renders a moment later).
+ */
+export const navigateNow = (path: string) => {
+  history.pushState(null, '', '#/' + path)
+  flushSync(() => window.dispatchEvent(new HashChangeEvent('hashchange')))
 }

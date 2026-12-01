@@ -8,11 +8,13 @@ type Props = {
   /** Form for a new item, shown on top of the list. */
   add: (close: () => void) => ReactNode
   children: ReactNode
+  /** Open the add form right away. */
+  startAdding?: boolean
 }
 
 /** A screen with one list (tasks, thoughts): the list in a panel, the add button at the bottom within thumb reach. */
-export function ListScreen({ title, count, addLabel, add, children }: Props) {
-  const [adding, setAdding] = useState(false)
+export function ListScreen({ title, count, addLabel, add, children, startAdding = false }: Props) {
+  const [adding, setAdding] = useState(startAdding)
   return (
     <div className="list-screen">
       <section className="section">

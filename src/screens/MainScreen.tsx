@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ON_MAIN_SCREEN, dayKey, intervalLabel, routineMeta, routineReopenAt, sortByOrder, taskOrder, useStore, type PlanItem, type Project, type Routine, type State } from '../store'
-import { useNow, useRoutineDone } from '../hooks'
+import { ON_MAIN_SCREEN, dayKey, routineMeta, routineReopenAt, sortByOrder, taskOrder, useStore, type PlanItem, type Project, type Routine, type State, type Task } from '../store'
+import { navigateNow, useNow, useRoutineDone } from '../hooks'
 import { SortableList } from '../components/SortableList'
 import { AddForm, AddItem } from '../components/AddItem'
 import { ItemRow } from '../components/ItemRow'
-import { NoteList, ProjectBadge } from '../components/Lists'
+import { NoteList, ProjectBadge, RoutineRow, TaskRow } from '../components/Lists'
 
 /** Notes on top, then today's plan: only the tasks and routines picked for today. Past days can be browsed but aren't carried over. */
 export function MainScreen() {
@@ -12,7 +12,7 @@ export function MainScreen() {
   const now = useNow()
   const today = dayKey(s.dayStartHour, new Date(now))
   const [viewed, setViewed] = useState<string | null>(null)
-  const [adding, setAdding] = useState<'today' | 'task' | 'thought' | null>(null)
+  const [adding, setAdding] = useState<'today' | 'thought' | null>(null)
   const [picking, setPicking] = useState(false)
   const [flash, setFlash] = useState('')
   useEffect(() => {
@@ -34,7 +34,6 @@ export function MainScreen() {
   const items = s.days[day] ?? []
   const open = items.filter((x) => !x.done)
   const done = items.filter((x) => x.done)
-  const todayIds = new Set((s.days[today] ?? []).map((x) => x.id))
 
   return (
     <div className="today-screen">
@@ -71,19 +70,6 @@ export function MainScreen() {
             onClose={() => setAdding(null)}
           />
         )}
-        {adding === 'task' && (
-          <AddForm
-            label="Задача в общий список"
-            withSphere
-            withInterval="optional"
-            onAdd={(text, sp, interval) => {
-              if (interval) s.addRoutine(null, text, sp, interval)
-              else s.addTask(null, text, sp)
-              setFlash('Задача добавлена в список')
-            }}
-            onClose={() => setAdding(null)}
-          />
-        )}
         {adding === 'thought' && (
           <AddForm
             label="Мысль"
@@ -99,9 +85,9 @@ export function MainScreen() {
 
         {isToday ? (
           <>
-            <SortableList items={open} onReorder={s.planReorder} render={(x) => <PlanRow item={x} />} />
+            <SortableList items={open} onReorder={s.planReorder} render={(x) => <PlanRow day={day} item={x} />} />
             {done.length > 0 && <div className="divider">Выполнено · {done.length}</div>}
-            <SortableList items={done} render={(x) => <PlanRow item={x} />} />
+            <SortableList items={done} render={(x) => <PlanRow day={day} item={x} />} />
             {items.length === 0 && !adding && (
               <p className="empty">На сегодня ничего не выбрано. Выберите задачи из списка или добавьте новую.</p>
             )}
@@ -109,7 +95,7 @@ export function MainScreen() {
         ) : (
           <>
             {[...open, ...done].map((x) => (
-              <PastRow key={x.id} item={x} planned={todayIds.has(x.id)} />
+              <PlanRow key={x.id} day={day} item={x} />
             ))}
           </>
         )}
@@ -121,7 +107,7 @@ export function MainScreen() {
             <button className="primary" onClick={() => setAdding('today')}>
               + Сегодня
             </button>
-            <button onClick={() => setAdding('task')}>+ Задача</button>
+            <button onClick={() => navigateNow('tasks/new')}>+ Задача</button>
             <button onClick={() => setAdding('thought')}>+ Мысль</button>
             <button onClick={() => setPicking(true)}>☰ Выбрать</button>
           </>
@@ -188,62 +174,30 @@ function useProject(item: PlanItem) {
   return useStore((s) => (item.owner === null ? undefined : s.projects.find((p) => p.id === item.owner)))
 }
 
-/** A row of today's plan: checking it closes the task / routine itself. */
-function PlanRow({ item }: { item: PlanItem }) {
+/**
+ * A row of a day's plan (today or past): the same task / routine row as on the other screens,
+ * only the checkbox shows and changes that day's mark (closing the task itself too).
+ */
+function PlanRow({ day, item }: { day: string; item: PlanItem }) {
   const s = useStore()
   const source = useSource(item)
   const project = useProject(item)
+  const badge = project && <ProjectBadge project={project} />
+  const toggle = () => s.planToggleDoneOn(day, item.id)
+  if (source && item.type === 'task')
+    return <TaskRow owner={item.owner} task={source as Task} badge={badge} done={item.done} onToggle={toggle} />
+  if (source)
+    return <RoutineRow owner={item.owner} routine={source as Routine} badge={badge} done={item.done} onToggle={toggle} />
+  // the task / routine was deleted: only the day's copy is left
   return (
     <ItemRow
       text={item.text}
       done={item.done}
-      badge={project && <ProjectBadge project={project} />}
-      meta={item.type === 'routine' ? '↻' + (source?.interval ? intervalLabel(source.interval) : '') : null}
-      sphereId={item.owner === null ? (source?.sphereId ?? null) : null}
-      onToggle={() => s.planToggleDone(item.id)}
-      onSave={(text) => {
-        if (!source) return
-        if (item.type === 'task') s.updateTask(item.owner, item.id, { text })
-        else s.updateRoutine(item.owner, item.id, { text })
-      }}
-      editExtra={
-        <button className="link-btn left" onPointerDown={(e) => e.preventDefault()} onClick={() => s.planRemove(item.id)}>
-          Убрать из сегодня
-        </button>
-      }
+      badge={badge}
+      onToggle={toggle}
+      onSave={() => {}}
+      onDelete={day === dayKey(s.dayStartHour) ? () => s.planRemove(item.id) : undefined}
     />
-  )
-}
-
-/** A row of a past day: read-only; an unfinished item can be picked for today again. */
-function PastRow({ item, planned }: { item: PlanItem; planned: boolean }) {
-  const s = useStore()
-  const { isDone } = useRoutineDone()
-  const source = useSource(item)
-  const project = useProject(item)
-  const canRepeat = !item.done && !planned && source && !source.done
-  return (
-    <div className={'item' + (item.done ? ' done' : '')}>
-      <span className={'check static' + (item.done ? ' checked' : '')}>{item.done ? '✓' : ''}</span>
-      <div className="item-body static">
-        {project && <ProjectBadge project={project} />}
-        <span className="item-text">{item.text}</span>
-      </div>
-      {canRepeat && (
-        <button
-          className="link-btn small"
-          onClick={() =>
-            s.planAdd(
-              { id: item.id, type: item.type, owner: item.owner, text: source.text },
-              item.type === 'routine' && isDone(source as Routine),
-            )
-          }
-        >
-          На сегодня
-        </button>
-      )}
-      {planned && <span className="item-meta">в сегодня</span>}
-    </div>
   )
 }
 

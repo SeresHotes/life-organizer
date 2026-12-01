@@ -9,7 +9,7 @@ import { ProjectBadge, RoutineRow, TaskList, TaskRow } from '../components/Lists
  * All tasks in one list, routines among them: own ones, one slot per active project (its first open task)
  * and routines of active projects. Ordered by mainOrder.tasks.
  */
-export function TasksScreen() {
+export function TasksScreen({ adding = false }: { adding?: boolean }) {
   const s = useStore()
   const { isDone } = useRoutineDone()
   type Entry = { id: string; owner: string | null; project?: Project } & (
@@ -51,13 +51,18 @@ export function TasksScreen() {
       title="Задачи"
       count={open.length}
       addLabel="+ Задача"
+      startAdding={adding}
       add={(close) => (
         <AddForm
           label="Новая задача"
           withSphere
           withInterval="optional"
           onAdd={(t, sp, interval) => (interval ? s.addRoutine(null, t, sp, interval) : s.addTask(null, t, sp))}
-          onClose={close}
+          onClose={() => {
+            close()
+            // opened from the today screen as #/tasks/new: drop "new", so reopening the tab doesn't open the form
+            if (adding) history.replaceState(null, '', '#/tasks')
+          }}
         />
       )}
     >
