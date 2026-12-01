@@ -17,10 +17,12 @@ type Props = {
   meta?: ReactNode
   /** Extra controls shown while editing (e.g. routine interval). */
   editExtra?: ReactNode
+  /** Button on the right, hidden while editing (e.g. "for today"). */
+  action?: ReactNode
 }
 
 /** One- or two-line item: checkbox, clamped text (tap to edit), long press to drag. */
-export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra }: Props) {
+export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra, action }: Props) {
   const [editing, setEditing] = useState(false)
   const sphere = useStore((s) => (sphereId ? s.spheres.find((x) => x.id === sphereId) : undefined))
   return (
@@ -58,6 +60,7 @@ export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, on
         </div>
       )}
       {!editing && meta && <span className="item-meta">{meta}</span>}
+      {!editing && action}
     </div>
   )
 }

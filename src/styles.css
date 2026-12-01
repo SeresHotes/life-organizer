@@ -380,3 +380,16 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   .column { flex: none; width: 100%; }
   .column-body { flex: none; overflow: visible; min-height: 0; }
 }
+
+/* "for today" toggle on the tasks screen */
+.today-btn {
+  flex: none;
+  align-self: center;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: none;
+  white-space: nowrap;
+}
+.today-btn.on { color: #fff; background: var(--accent); border-color: var(--accent); }

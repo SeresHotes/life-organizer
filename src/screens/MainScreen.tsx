@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ON_MAIN_SCREEN, dayKey, intervalLabel, routineMeta, routineReopenAt, sortByOrder, taskOrder, useStore, type PlanItem, type Project, type Routine, type State } from '../store'
-import { useNow, useRoutineDone } from '../hooks'
+import { navigateNow, useNow, useRoutineDone } from '../hooks'
 import { SortableList } from '../components/SortableList'
 import { AddForm, AddItem } from '../components/AddItem'
 import { ItemRow } from '../components/ItemRow'
@@ -12,7 +12,7 @@ export function MainScreen() {
   const now = useNow()
   const today = dayKey(s.dayStartHour, new Date(now))
   const [viewed, setViewed] = useState<string | null>(null)
-  const [adding, setAdding] = useState<'today' | 'task' | 'thought' | null>(null)
+  const [adding, setAdding] = useState<'today' | 'thought' | null>(null)
   const [picking, setPicking] = useState(false)
   const [flash, setFlash] = useState('')
   useEffect(() => {
@@ -71,19 +71,6 @@ export function MainScreen() {
             onClose={() => setAdding(null)}
           />
         )}
-        {adding === 'task' && (
-          <AddForm
-            label="Задача в общий список"
-            withSphere
-            withInterval="optional"
-            onAdd={(text, sp, interval) => {
-              if (interval) s.addRoutine(null, text, sp, interval)
-              else s.addTask(null, text, sp)
-              setFlash('Задача добавлена в список')
-            }}
-            onClose={() => setAdding(null)}
-          />
-        )}
         {adding === 'thought' && (
           <AddForm
             label="Мысль"
@@ -109,7 +96,7 @@ export function MainScreen() {
         ) : (
           <>
             {[...open, ...done].map((x) => (
-              <PastRow key={x.id} item={x} planned={todayIds.has(x.id)} />
+              <PastRow key={x.id} day={day} item={x} planned={todayIds.has(x.id)} />
             ))}
           </>
         )}
@@ -121,7 +108,7 @@ export function MainScreen() {
             <button className="primary" onClick={() => setAdding('today')}>
               + Сегодня
             </button>
-            <button onClick={() => setAdding('task')}>+ Задача</button>
+            <button onClick={() => navigateNow('tasks/new')}>+ Задача</button>
             <button onClick={() => setAdding('thought')}>+ Мысль</button>
             <button onClick={() => setPicking(true)}>☰ Выбрать</button>
           </>
@@ -215,8 +202,8 @@ function PlanRow({ item }: { item: PlanItem }) {
   )
 }
 
-/** A row of a past day: read-only; an unfinished item can be picked for today again. */
-function PastRow({ item, planned }: { item: PlanItem; planned: boolean }) {
+/** A row of a past day: can be checked off late (closes the task itself) or picked for today again. */
+function PastRow({ day, item, planned }: { day: string; item: PlanItem; planned: boolean }) {
   const s = useStore()
   const { isDone } = useRoutineDone()
   const source = useSource(item)
@@ -224,7 +211,13 @@ function PastRow({ item, planned }: { item: PlanItem; planned: boolean }) {
   const canRepeat = !item.done && !planned && source && !source.done
   return (
     <div className={'item' + (item.done ? ' done' : '')}>
-      <span className={'check static' + (item.done ? ' checked' : '')}>{item.done ? '✓' : ''}</span>
+      <button
+        className={'check' + (item.done ? ' checked' : '')}
+        onClick={() => s.planToggleDoneOn(day, item.id)}
+        aria-label={item.done ? 'Открыть' : 'Выполнить'}
+      >
+        {item.done ? '✓' : ''}
+      </button>
       <div className="item-body static">
         {project && <ProjectBadge project={project} />}
         <span className="item-text">{item.text}</span>

@@ -34,13 +34,14 @@ export function ProjectBadge({ project }: { project: Project }) {
 }
 
 /** A task of the main screen (owner=null) or of a project; `badge` marks project tasks shown elsewhere. */
-export function TaskRow({ owner, task: t, badge }: { owner: Owner; task: Task; badge?: ReactNode }) {
+export function TaskRow({ owner, task: t, badge, action }: { owner: Owner; task: Task; badge?: ReactNode; action?: ReactNode }) {
   const s = useStore()
   return (
     <ItemRow
       text={t.text}
       done={t.done}
       badge={badge}
+      action={action}
       sphereId={owner === null ? t.sphereId : null}
       onSphere={owner === null ? (sphereId) => s.updateTask(owner, t.id, { sphereId }) : undefined}
       onToggle={() => s.toggleTask(owner, t.id)}
@@ -51,7 +52,17 @@ export function TaskRow({ owner, task: t, badge }: { owner: Owner; task: Task; b
 }
 
 /** A routine; when done shows how long until it opens again. */
-export function RoutineRow({ owner, routine: r, badge }: { owner: Owner; routine: Routine; badge?: ReactNode }) {
+export function RoutineRow({
+  owner,
+  routine: r,
+  badge,
+  action,
+}: {
+  owner: Owner
+  routine: Routine
+  badge?: ReactNode
+  action?: ReactNode
+}) {
   const s = useStore()
   const { now, dayStartHour } = useRoutineDone()
   const reopenAt = routineReopenAt(r, dayStartHour)
@@ -62,6 +73,7 @@ export function RoutineRow({ owner, routine: r, badge }: { owner: Owner; routine
       done={done}
       badge={badge}
       meta={routineMeta(r, now, dayStartHour)}
+      action={action}
       editExtra={<IntervalChips value={r.interval} onChange={(interval) => s.updateRoutine(owner, r.id, { interval })} />}
       sphereId={owner === null ? r.sphereId : null}
       onSphere={owner === null ? (sphereId) => s.updateRoutine(owner, r.id, { sphereId }) : undefined}

@@ -168,6 +168,8 @@ type Actions = {
   planAdd: (item: Omit<PlanItem, 'done'>, done?: boolean) => void
   planRemove: (id: string) => void
   planToggleDone: (id: string) => void
+  /** Marks an item of any day (also a past one) done / not done; a task is closed / reopened itself. */
+  planToggleDoneOn: (day: string, id: string) => void
   planReorder: (activeId: string, overId: string) => void
   // projects
   addProject: (title: string, status: Status, sphereId?: string | null) => string
@@ -373,6 +375,19 @@ export const useStore = create<State>()(
           // a routine done today may have reopened already (hourly ones): then only the day's mark is undone
           if (r && (isRoutineDone(r, Date.now(), dayStartHour) || !item.done)) get().toggleRoutine(item.owner, id)
           else syncToday(id, { done: !item.done })
+        },
+        planToggleDoneOn: (day, id) => {
+          const { days, dayStartHour } = get()
+          if (day === dayKey(dayStartHour)) return get().planToggleDone(id)
+          const item = days[day]?.find((x) => x.id === id)
+          if (!item) return
+          const done = !item.done
+          if (item.type === 'task') {
+            const t = listOf('tasks', item.owner).find((x) => x.id === id)
+            if (t && t.done !== done) get().toggleTask(item.owner, id)
+          }
+          // a routine of a past day: only that day's mark changes
+          set((s) => ({ days: { ...s.days, [day]: s.days[day].map((x) => (x.id === id ? { ...x, done } : x)) } }))
         },
         planReorder: (a, o) => editToday((l) => reorderWithin(l, () => true, a, o)),
 
