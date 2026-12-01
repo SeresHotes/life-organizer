@@ -82,7 +82,7 @@ export function TaskRow({
       done={done}
       badge={badge}
       crumb={prev && '↳ после: ' + prev.text}
-      doneElsewhere={!!closed}
+      doneElsewhere={closed !== undefined}
       meta={closed}
       action={!done && !t.done && <TodayButton id={t.id} type="task" owner={owner} text={t.text} />}
       sphereId={owner === null ? t.sphereId : null}

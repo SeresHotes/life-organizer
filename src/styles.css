@@ -403,6 +403,19 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .next-form-btns { display: flex; gap: 6px; }
 .next-form-btns button { flex: 1; padding: 8px; }
 
-/* a day's task closed on another day */
-.check.done-elsewhere { cursor: default; color: var(--muted); border-color: var(--muted); opacity: 0.7; }
-.item.done-elsewhere .item-text { color: var(--muted); }
+/* a day's task closed on another day: green outline check, struck text, date pill (tap — go to that day) */
+.check.done-elsewhere { cursor: default; background: none; border-color: var(--ok); color: var(--ok); }
+.item.done-elsewhere .item-text { color: var(--muted); text-decoration: line-through; }
+.item.done-elsewhere .item-meta { padding-top: 0; }
+.closed-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 2px 10px 0; /* lowercase without ascenders looks high when centered by the line box */
+  border: 1px solid var(--ok);
+  border-radius: 999px;
+  background: none;
+  color: var(--ok);
+  font-size: 0.72rem;
+  line-height: 1;
+}

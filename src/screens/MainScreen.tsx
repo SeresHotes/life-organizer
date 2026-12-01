@@ -33,8 +33,13 @@ export function MainScreen() {
   const prev = filled.filter((k) => k < day).at(-1)
   const next = isToday ? undefined : (filled.find((k) => k > day) ?? today)
   const items = s.days[day] ?? []
-  const open = items.filter((x) => !x.done)
-  const done = items.filter((x) => x.done)
+  // a past day's task closed later counts as done there: it goes down with the done ones
+  const closedLater = (x: PlanItem) =>
+    !isToday &&
+    x.type === 'task' &&
+    !!(x.owner === null ? s.tasks : s.projects.find((p) => p.id === x.owner)?.tasks)?.find((t) => t.id === x.id)?.done
+  const open = items.filter((x) => !x.done && !closedLater(x))
+  const done = items.filter((x) => x.done || closedLater(x))
 
   return (
     <div className="today-screen">
@@ -151,6 +156,8 @@ function TodayNotes() {
 }
 
 const shortDate = (key: string) => new Date(key + 'T12:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+const closedLabel = (today: string, k: string) =>
+  k === today ? 'сегодня' : Math.round((Date.parse(today) - Date.parse(k)) / 86_400_000) === 1 ? 'вчера' : shortDate(k)
 
 const dateLabel = (key: string) =>
   new Date(key + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -178,16 +185,16 @@ function useProject(item: PlanItem) {
 }
 
 /**
- * A task not done on `day` but closed later: the first later day whose plan has it done
- * (null if it was closed outside any day's plan, e.g. from the tasks list). Routines repeat, so never.
+ * A task not done on `day` but closed later: the day it was closed on — the first later day whose plan has it done,
+ * else the day stored on the task (null if unknown: closed before that was stored). Routines repeat, so never.
  */
-function useClosedOn(day: string, item: PlanItem, source: { done?: boolean } | undefined) {
+function useClosedOn(day: string, item: PlanItem, source: { done?: boolean; doneOn?: string | null } | undefined) {
   return useStore((s) => {
     if (item.done || item.type !== 'task' || !source?.done) return undefined
     const k = Object.keys(s.days)
       .filter((k) => k > day && s.days[k].some((x) => x.id === item.id && x.done))
       .sort()[0]
-    return k ?? null
+    return k ?? (source.doneOn && source.doneOn > day ? source.doneOn : null)
   })
 }
 
@@ -205,10 +212,10 @@ function PlanRow({ day, item, goTo }: { day: string; item: PlanItem; goTo: (day:
   const today = dayKey(s.dayStartHour)
   const closed =
     closedOn === undefined ? undefined : closedOn === null ? (
-      'закрыта'
+      ''
     ) : (
-      <button className="link-btn inline" onClick={() => goTo(closedOn)}>
-        закрыта {closedOn === today ? 'сегодня' : shortDate(closedOn)}
+      <button className="closed-pill" onClick={() => goTo(closedOn)} title="Перейти к дню, когда задача закрыта">
+        {closedLabel(today, closedOn)}
       </button>
     )
   if (source && item.type === 'task')

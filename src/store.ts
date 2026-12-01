@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-/** `after` — the task this one is the next step of (same owner). */
-export type Task = { id: string; text: string; done: boolean; sphereId: string | null; after?: string | null }
+/** `after` — the task this one is the next step of (same owner); `doneOn` — day key it was closed on. */
+export type Task = { id: string; text: string; done: boolean; sphereId: string | null; after?: string | null; doneOn?: string | null }
 /** Free text without a checkbox; `kind` separates notes from thoughts (same behaviour, separate lists). */
 export type NoteKind = 'note' | 'thought'
 export type Note = { id: string; text: string; archived: boolean; sphereId: string | null; kind: NoteKind }
@@ -385,7 +385,7 @@ export const useStore = create<State>()(
         toggleTask: (owner, id) => {
           editList('tasks', owner, (l) => {
             const t = l.find((x) => x.id === id)
-            return t ? moveToEnd(l, id, { done: !t.done }) : l
+            return t ? moveToEnd(l, id, { done: !t.done, doneOn: t.done ? null : dayKey(get().dayStartHour) }) : l
           })
           const t = listOf('tasks', owner).find((x) => x.id === id)
           if (t) syncToday(id, { done: t.done })
