@@ -402,3 +402,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .next-form textarea { width: 100%; resize: none; line-height: 1.35; overflow: hidden; background: var(--panel); }
 .next-form-btns { display: flex; gap: 6px; }
 .next-form-btns button { flex: 1; padding: 8px; }
+
+/* a past day's task planned again on a later day */
+.check.moved { cursor: default; border-style: dashed; color: var(--muted); font-size: 0.9rem; }
+.item.moved .item-text { color: var(--muted); }

@@ -59,6 +59,7 @@ export function TaskRow({
   badge,
   done: doneOverride,
   onToggle,
+  movedTo,
 }: {
   owner: Owner
   task: Task
@@ -66,6 +67,8 @@ export function TaskRow({
   /** A day's plan (today or past) passes its own mark and toggle. */
   done?: boolean
   onToggle?: () => void
+  /** A past day's task that was planned again later: where it went (e.g. "→ сегодня ✓"). */
+  movedTo?: string
 }) {
   const s = useStore()
   const done = doneOverride ?? t.done
@@ -79,7 +82,9 @@ export function TaskRow({
       done={done}
       badge={badge}
       crumb={prev && '↳ после: ' + prev.text}
-      action={!done && !t.done && <TodayButton id={t.id} type="task" owner={owner} text={t.text} />}
+      moved={!!movedTo}
+      meta={movedTo}
+      action={!done && !t.done && !movedTo && <TodayButton id={t.id} type="task" owner={owner} text={t.text} />}
       sphereId={owner === null ? t.sphereId : null}
       onSphere={owner === null ? (sphereId) => s.updateTask(owner, t.id, { sphereId }) : undefined}
       onToggle={onToggle ?? (() => s.toggleTask(owner, t.id))}
