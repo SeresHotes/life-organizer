@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ON_MAIN_SCREEN, dayKey, intervalLabel, routineMeta, routineReopenAt, sortByOrder, taskOrder, useStore, type PlanItem, type Project, type Routine, type State } from '../store'
+import { ON_MAIN_SCREEN, dayKey, routineMeta, routineReopenAt, sortByOrder, taskOrder, useStore, type PlanItem, type Project, type Routine, type State, type Task } from '../store'
 import { navigateNow, useNow, useRoutineDone } from '../hooks'
 import { SortableList } from '../components/SortableList'
 import { AddForm, AddItem } from '../components/AddItem'
 import { ItemRow } from '../components/ItemRow'
-import { NoteList, ProjectBadge } from '../components/Lists'
+import { NoteList, ProjectBadge, RoutineRow, TaskRow } from '../components/Lists'
 
 /** Notes on top, then today's plan: only the tasks and routines picked for today. Past days can be browsed but aren't carried over. */
 export function MainScreen() {
@@ -175,29 +175,32 @@ function useProject(item: PlanItem) {
   return useStore((s) => (item.owner === null ? undefined : s.projects.find((p) => p.id === item.owner)))
 }
 
-/** A row of today's plan: checking it closes the task / routine itself. */
+/** A row of today's plan: the same task / routine row as on the other screens. */
 function PlanRow({ item }: { item: PlanItem }) {
   const s = useStore()
   const source = useSource(item)
   const project = useProject(item)
+  const badge = project && <ProjectBadge project={project} />
+  if (source && item.type === 'task') return <TaskRow owner={item.owner} task={source as Task} badge={badge} />
+  if (source)
+    return (
+      <RoutineRow
+        owner={item.owner}
+        routine={source as Routine}
+        badge={badge}
+        done={item.done}
+        onToggle={() => s.planToggleDone(item.id)}
+      />
+    )
+  // the task / routine was deleted: only the day's copy is left
   return (
     <ItemRow
       text={item.text}
       done={item.done}
-      badge={project && <ProjectBadge project={project} />}
-      meta={item.type === 'routine' ? '↻' + (source?.interval ? intervalLabel(source.interval) : '') : null}
-      sphereId={item.owner === null ? (source?.sphereId ?? null) : null}
+      badge={badge}
       onToggle={() => s.planToggleDone(item.id)}
-      onSave={(text) => {
-        if (!source) return
-        if (item.type === 'task') s.updateTask(item.owner, item.id, { text })
-        else s.updateRoutine(item.owner, item.id, { text })
-      }}
-      editExtra={
-        <button className="link-btn left" onPointerDown={(e) => e.preventDefault()} onClick={() => s.planRemove(item.id)}>
-          Убрать из сегодня
-        </button>
-      }
+      onSave={() => {}}
+      onDelete={() => s.planRemove(item.id)}
     />
   )
 }

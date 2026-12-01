@@ -393,3 +393,12 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   white-space: nowrap;
 }
 .today-btn.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+
+/* next step of a task: full-width form under the row */
+.crumb { display: block; color: var(--muted); font-size: 0.75rem; }
+.next-btn { padding: 4px 0; margin-right: auto; }
+.next-form { margin: 2px 0 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--panel-2); display: flex; flex-direction: column; gap: 8px; }
+.next-form-title { color: var(--muted); font-size: 0.8rem; }
+.next-form textarea { width: 100%; resize: none; line-height: 1.35; overflow: hidden; background: var(--panel); }
+.next-form-btns { display: flex; gap: 6px; }
+.next-form-btns button { flex: 1; padding: 8px; }

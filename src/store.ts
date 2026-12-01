@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type Task = { id: string; text: string; done: boolean; sphereId: string | null }
+/** `after` — the task this one is the next step of (same owner). */
+export type Task = { id: string; text: string; done: boolean; sphereId: string | null; after?: string | null }
 /** Free text without a checkbox; `kind` separates notes from thoughts (same behaviour, separate lists). */
 export type NoteKind = 'note' | 'thought'
 export type Note = { id: string; text: string; archived: boolean; sphereId: string | null; kind: NoteKind }
@@ -159,6 +160,8 @@ type Actions = {
   reorderRoutines: (owner: Owner, activeId: string, overId: string) => void
   // tasks (main screen or project)
   addTask: (owner: Owner, text: string, sphereId?: string | null) => string
+  /** Adds the next step of a task: it lands right after the task (in lists and in today's plan, if the task is there). */
+  addNextTask: (owner: Owner, parentId: string, text: string) => string
   updateTask: (owner: Owner, id: string, patch: Partial<Omit<Task, 'id'>>) => void
   deleteTask: (owner: Owner, id: string) => void
   toggleTask: (owner: Owner, id: string) => void
@@ -336,6 +339,35 @@ export const useStore = create<State>()(
             // in a project tasks go in plan order: a new one goes after the last open task
             const open = l.filter((t) => !t.done)
             return [...open, task, ...l.filter((t) => t.done)]
+          })
+          return id
+        },
+        addNextTask: (owner, parentId, text) => {
+          const id = uid()
+          const parent = listOf('tasks', owner).find((t) => t.id === parentId)
+          const task: Task = { id, text, done: false, sphereId: parent?.sphereId ?? null, after: parentId }
+          editList('tasks', owner, (l) => {
+            const open = l.filter((t) => !t.done)
+            const i = open.findIndex((t) => t.id === parentId)
+            if (i >= 0) open.splice(i + 1, 0, task)
+            else if (owner === null) open.unshift(task)
+            else open.push(task)
+            return [...open, ...l.filter((t) => t.done)]
+          })
+          if (owner === null && parent && !parent.done)
+            set((s) => {
+              const keys = [...s.mainOrder.tasks]
+              const i = keys.indexOf(parentId)
+              if (i < 0) return {}
+              keys.splice(i + 1, 0, id)
+              return { mainOrder: { ...s.mainOrder, tasks: keys } }
+            })
+          editToday((l) => {
+            const i = l.findIndex((x) => x.id === parentId)
+            if (i < 0) return l
+            const next = [...l]
+            next.splice(i + 1, 0, { id, type: 'task', owner, text, done: false })
+            return next
           })
           return id
         },

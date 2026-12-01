@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { INTERVALS, intervalLabel, useStore } from '../store'
 
 type Props = {
@@ -19,13 +19,19 @@ type Props = {
   editExtra?: ReactNode
   /** Button on the right, hidden while editing (e.g. "for today"). */
   action?: ReactNode
+  /** Small line above the text (e.g. which task this one follows). */
+  crumb?: ReactNode
+  /** If set, the editor has "Следующий шаг": a full-width form under the row adds the next task. */
+  onNext?: (text: string) => void
 }
 
 /** One- or two-line item: checkbox, clamped text (tap to edit), long press to drag. */
-export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra, action }: Props) {
+export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra, action, crumb, onNext }: Props) {
   const [editing, setEditing] = useState(false)
+  const [nexting, setNexting] = useState(false)
   const sphere = useStore((s) => (sphereId ? s.spheres.find((x) => x.id === sphereId) : undefined))
   return (
+    <>
     <div className={'item' + (done ? ' done' : '')}>
       {onToggle && toggleKind === 'check' && (
         <button className={'check' + (done ? ' checked' : '')} onClick={onToggle} aria-label={done ? 'Открыть' : 'Выполнить'}>
@@ -48,11 +54,20 @@ export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, on
           }}
           onCancel={() => setEditing(false)}
           onDelete={onDelete}
+          onNext={
+            onNext &&
+            ((t) => {
+              setEditing(false)
+              if (t && t !== text) onSave(t)
+              setNexting(true)
+            })
+          }
           extra={editExtra}
         />
       ) : (
         <div className="item-body" onClick={() => setEditing(true)}>
           {badge}
+          {crumb && <span className="crumb">{crumb}</span>}
           <span className="item-text">
             {sphere && <span className="dot inline" style={{ background: sphere.color }} title={sphere.name} />}
             {text}
@@ -61,6 +76,50 @@ export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, on
       )}
       {!editing && meta && <span className="item-meta">{meta}</span>}
       {!editing && action}
+    </div>
+    {nexting && onNext && <NextForm after={text} onAdd={onNext} onClose={() => setNexting(false)} />}
+    </>
+  )
+}
+
+/** Full-width form under a task for its next step; Enter / "Добавить" adds, Esc / "Отмена" closes. */
+function NextForm({ after, onAdd, onClose }: { after: string; onAdd: (text: string) => void; onClose: () => void }) {
+  const [value, setValue] = useState('')
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const done = useRef(false)
+  useLayoutEffect(() => ref.current?.focus(), [])
+  const finish = (add: boolean) => {
+    if (done.current) return
+    done.current = true
+    const t = value.trim()
+    if (add && t) onAdd(t)
+    onClose()
+  }
+  const keep = (e: React.PointerEvent) => e.preventDefault()
+  return (
+    <div className="next-form">
+      <div className="next-form-title">Следующий шаг после «{after}»</div>
+      <AutoTextarea
+        ref={ref}
+        value={value}
+        placeholder="Что дальше?"
+        onChange={setValue}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            finish(true)
+          } else if (e.key === 'Escape') finish(false)
+        }}
+        onBlur={() => finish(true)}
+      />
+      <div className="next-form-btns">
+        <button className="primary" onPointerDown={keep} onClick={() => finish(true)}>
+          Добавить
+        </button>
+        <button onPointerDown={keep} onClick={() => finish(false)}>
+          Отмена
+        </button>
+      </div>
     </div>
   )
 }
@@ -72,9 +131,11 @@ function ItemEditor({
   onSave,
   onCancel,
   onDelete,
+  onNext,
   extra,
 }: {
   extra?: ReactNode
+  onNext?: (t: string) => void
   initial: string
   sphereId: string | null
   onSphere?: (id: string | null) => void
@@ -116,8 +177,25 @@ function ItemEditor({
         }}
       />
       {extra}
+      {onNext && onSphere && (
+        <div className="edit-tools">
+          <SphereChips value={sphereId} onChange={onSphere} />
+        </div>
+      )}
       <div className="edit-tools">
-        {onSphere && <SphereChips value={sphereId} onChange={onSphere} />}
+        {onNext && (
+          <button
+            className="link-btn next-btn"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              skipBlur.current = true
+              onNext(value.trim())
+            }}
+          >
+            ↳ Следующий шаг
+          </button>
+        )}
+        {!onNext && onSphere && <SphereChips value={sphereId} onChange={onSphere} />}
         {onDelete && (
           <button
             className="icon-btn danger"
