@@ -21,6 +21,7 @@ export function MainScreen() {
     return () => clearTimeout(t)
   }, [flash])
 
+  const goTo = (k: string) => setViewed(k === today ? null : k)
   if (picking) return <DayPicker today={today} onDone={() => setPicking(false)} />
 
   const day = viewed && viewed < today ? viewed : today
@@ -85,9 +86,9 @@ export function MainScreen() {
 
         {isToday ? (
           <>
-            <SortableList items={open} onReorder={s.planReorder} render={(x) => <PlanRow day={day} item={x} />} />
+            <SortableList items={open} onReorder={s.planReorder} render={(x) => <PlanRow day={day} item={x} goTo={goTo} />} />
             {done.length > 0 && <div className="divider">Выполнено · {done.length}</div>}
-            <SortableList items={done} render={(x) => <PlanRow day={day} item={x} />} />
+            <SortableList items={done} render={(x) => <PlanRow day={day} item={x} goTo={goTo} />} />
             {items.length === 0 && !adding && (
               <p className="empty">На сегодня ничего не выбрано. Выберите задачи из списка или добавьте новую.</p>
             )}
@@ -95,7 +96,7 @@ export function MainScreen() {
         ) : (
           <>
             {[...open, ...done].map((x) => (
-              <PlanRow key={x.id} day={day} item={x} />
+              <PlanRow key={x.id} day={day} item={x} goTo={goTo} />
             ))}
           </>
         )}
@@ -149,6 +150,8 @@ function TodayNotes() {
   )
 }
 
+const shortDate = (key: string) => new Date(key + 'T12:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+
 const dateLabel = (key: string) =>
   new Date(key + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -175,21 +178,16 @@ function useProject(item: PlanItem) {
 }
 
 /**
- * A task not done on `day` but planned again on a later day: label of the last such day, with ✓ if it was done there.
- * Routines repeat, so they are never "moved".
+ * A task not done on `day` but closed later: the first later day whose plan has it done
+ * (null if it was closed outside any day's plan, e.g. from the tasks list). Routines repeat, so never.
  */
-function useMovedTo(day: string, item: PlanItem) {
+function useClosedOn(day: string, item: PlanItem, source: { done?: boolean } | undefined) {
   return useStore((s) => {
-    if (item.done || item.type !== 'task') return undefined
-    const today = dayKey(s.dayStartHour)
-    const last = Object.keys(s.days)
-      .filter((k) => k > day && s.days[k].some((x) => x.id === item.id))
-      .sort()
-      .at(-1)
-    if (!last) return undefined
-    const done = s.days[last].find((x) => x.id === item.id)?.done
-    const when = last === today ? 'сегодня' : new Date(last + 'T12:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
-    return `→ ${when}${done ? ' ✓' : ''}`
+    if (item.done || item.type !== 'task' || !source?.done) return undefined
+    const k = Object.keys(s.days)
+      .filter((k) => k > day && s.days[k].some((x) => x.id === item.id && x.done))
+      .sort()[0]
+    return k ?? null
   })
 }
 
@@ -197,15 +195,24 @@ function useMovedTo(day: string, item: PlanItem) {
  * A row of a day's plan (today or past): the same task / routine row as on the other screens,
  * only the checkbox shows and changes that day's mark (closing the task itself too).
  */
-function PlanRow({ day, item }: { day: string; item: PlanItem }) {
+function PlanRow({ day, item, goTo }: { day: string; item: PlanItem; goTo: (day: string) => void }) {
   const s = useStore()
   const source = useSource(item)
   const project = useProject(item)
   const badge = project && <ProjectBadge project={project} />
   const toggle = () => s.planToggleDoneOn(day, item.id)
-  const movedTo = useMovedTo(day, item)
+  const closedOn = useClosedOn(day, item, source)
+  const today = dayKey(s.dayStartHour)
+  const closed =
+    closedOn === undefined ? undefined : closedOn === null ? (
+      'закрыта'
+    ) : (
+      <button className="link-btn inline" onClick={() => goTo(closedOn)}>
+        закрыта {closedOn === today ? 'сегодня' : shortDate(closedOn)}
+      </button>
+    )
   if (source && item.type === 'task')
-    return <TaskRow owner={item.owner} task={source as Task} badge={badge} done={item.done} onToggle={toggle} movedTo={movedTo} />
+    return <TaskRow owner={item.owner} task={source as Task} badge={badge} done={item.done} onToggle={toggle} closed={closed} />
   if (source)
     return <RoutineRow owner={item.owner} routine={source as Routine} badge={badge} done={item.done} onToggle={toggle} />
   // the task / routine was deleted: only the day's copy is left

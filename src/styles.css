@@ -403,6 +403,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .next-form-btns { display: flex; gap: 6px; }
 .next-form-btns button { flex: 1; padding: 8px; }
 
-/* a past day's task planned again on a later day */
-.check.moved { cursor: default; border-style: dashed; color: var(--muted); font-size: 0.9rem; }
-.item.moved .item-text { color: var(--muted); }
+/* a day's task closed on another day */
+.check.done-elsewhere { cursor: default; color: var(--muted); border-color: var(--muted); opacity: 0.7; }
+.item.done-elsewhere .item-text { color: var(--muted); }
