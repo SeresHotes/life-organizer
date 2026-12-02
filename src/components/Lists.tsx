@@ -59,6 +59,7 @@ export function TaskRow({
   badge,
   done: doneOverride,
   onToggle,
+  closed,
 }: {
   owner: Owner
   task: Task
@@ -66,6 +67,8 @@ export function TaskRow({
   /** A day's plan (today or past) passes its own mark and toggle. */
   done?: boolean
   onToggle?: () => void
+  /** A day's task not done that day but closed later: "закрыта 1 дек." (may be a link to that day). */
+  closed?: ReactNode
 }) {
   const s = useStore()
   const done = doneOverride ?? t.done
@@ -79,6 +82,8 @@ export function TaskRow({
       done={done}
       badge={badge}
       crumb={prev && '↳ после: ' + prev.text}
+      doneElsewhere={closed !== undefined}
+      meta={closed}
       action={!done && !t.done && <TodayButton id={t.id} type="task" owner={owner} text={t.text} />}
       sphereId={owner === null ? t.sphereId : null}
       onSphere={owner === null ? (sphereId) => s.updateTask(owner, t.id, { sphereId }) : undefined}

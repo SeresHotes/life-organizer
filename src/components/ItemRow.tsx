@@ -25,17 +25,24 @@ type Props = {
   onNext?: (text: string, toToday: boolean) => void
   /** Whether "☀ на сегодня" starts on in the next-step form. */
   nextToday?: boolean
+  /** Closed, but on another day: a muted check that can't be toggled here. */
+  doneElsewhere?: boolean
 }
 
 /** One- or two-line item: checkbox, clamped text (tap to edit), long press to drag. */
-export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra, action, crumb, onNext, nextToday = false }: Props) {
+export function ItemRow({ text, done, toggleKind = 'check', onToggle, onSave, onDelete, sphereId, onSphere, badge, meta, editExtra, action, crumb, onNext, nextToday = false, doneElsewhere = false }: Props) {
   const [editing, setEditing] = useState(false)
   const [nexting, setNexting] = useState(false)
   const sphere = useStore((s) => (sphereId ? s.spheres.find((x) => x.id === sphereId) : undefined))
   return (
     <>
-    <div className={'item' + (done ? ' done' : '')}>
-      {onToggle && toggleKind === 'check' && (
+    <div className={'item' + (done ? ' done' : '') + (doneElsewhere ? ' done-elsewhere' : '')}>
+      {doneElsewhere && (
+        <span className="check done-elsewhere" title="Закрыта в другой день">
+          ✓
+        </span>
+      )}
+      {!doneElsewhere && onToggle && toggleKind === 'check' && (
         <button className={'check' + (done ? ' checked' : '')} onClick={onToggle} aria-label={done ? 'Открыть' : 'Выполнить'}>
           {done ? '✓' : ''}
         </button>

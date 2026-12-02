@@ -402,3 +402,22 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .next-form textarea { width: 100%; resize: none; line-height: 1.35; overflow: hidden; background: var(--panel); }
 .next-form-btns { display: flex; gap: 6px; }
 .next-form-btns button { flex: 1; padding: 8px; }
+
+/* a day's task closed on another day: green outline check, struck text, date pill (tap — go to that day) */
+.check.done-elsewhere { cursor: default; background: none; border-color: var(--ok); color: var(--ok); }
+.item.done-elsewhere .item-text { color: var(--muted); text-decoration: line-through; }
+.item.done-elsewhere .item-meta { padding-top: 0; }
+/* lowercase without ascenders looks a bit high when centered by the line box: half a pixel down */
+.closed-pill > span { transform: translateY(0.5px); }
+.closed-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid var(--ok);
+  border-radius: 999px;
+  background: none;
+  color: var(--ok);
+  font-size: 0.72rem;
+  line-height: 1;
+}
