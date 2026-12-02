@@ -407,11 +407,13 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .check.done-elsewhere { cursor: default; background: none; border-color: var(--ok); color: var(--ok); }
 .item.done-elsewhere .item-text { color: var(--muted); text-decoration: line-through; }
 .item.done-elsewhere .item-meta { padding-top: 0; }
+/* lowercase without ascenders looks a bit high when centered by the line box: half a pixel down */
+.closed-pill > span { transform: translateY(0.5px); }
 .closed-pill {
   display: inline-flex;
   align-items: center;
   height: 22px;
-  padding: 2px 10px 0; /* lowercase without ascenders looks high when centered by the line box */
+  padding: 0 10px;
   border: 1px solid var(--ok);
   border-radius: 999px;
   background: none;

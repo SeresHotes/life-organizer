@@ -215,7 +215,7 @@ function PlanRow({ day, item, goTo }: { day: string; item: PlanItem; goTo: (day:
       ''
     ) : (
       <button className="closed-pill" onClick={() => goTo(closedOn)} title="Перейти к дню, когда задача закрыта">
-        {closedLabel(today, closedOn)}
+        <span>{closedLabel(today, closedOn)}</span>
       </button>
     )
   if (source && item.type === 'task')
