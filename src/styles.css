@@ -421,3 +421,10 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   font-size: 0.72rem;
   line-height: 1;
 }
+
+/* switching days (arrows or swipe): the new day slides in from the side it comes from */
+.today-list { touch-action: pan-y; }
+.slide-from-left { animation: slide-from-left 0.18s ease-out; }
+.slide-from-right { animation: slide-from-right 0.18s ease-out; }
+@keyframes slide-from-left { from { transform: translateX(-40px); opacity: 0.3; } }
+@keyframes slide-from-right { from { transform: translateX(40px); opacity: 0.3; } }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ON_MAIN_SCREEN, dayKey, routineMeta, routineReopenAt, sortByOrder, taskOrder, useStore, type PlanItem, type Project, type Routine, type State, type Task } from '../store'
 import { navigateNow, useNow, useRoutineDone } from '../hooks'
 import { SortableList } from '../components/SortableList'
@@ -15,6 +15,9 @@ export function MainScreen() {
   const [adding, setAdding] = useState<'today' | 'thought' | null>(null)
   const [picking, setPicking] = useState(false)
   const [flash, setFlash] = useState('')
+  // swipe between days: where the touch started, and which side the new day slides in from
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null)
+  const [slide, setSlide] = useState<'from-left' | 'from-right' | null>(null)
   useEffect(() => {
     if (!flash) return
     const t = setTimeout(() => setFlash(''), 2500)
@@ -41,12 +44,41 @@ export function MainScreen() {
   const open = items.filter((x) => !x.done && !closedLater(x))
   const done = items.filter((x) => x.done || closedLater(x))
 
+  const goPrev = () => {
+    if (!prev) return
+    setSlide('from-left')
+    setViewed(prev)
+  }
+  const goNext = () => {
+    if (!next) return
+    setSlide('from-right')
+    setViewed(next === today ? null : next)
+  }
+  // a quick, mostly horizontal swipe; not from notes or text fields (long press is for dragging items)
+  const onTouchStart = (e: React.TouchEvent) => {
+    const el = e.target as Element
+    touch.current =
+      e.touches.length === 1 && !el.closest('.today-notes, textarea, input')
+        ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+        : null
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const st = touch.current
+    touch.current = null
+    if (!st || Date.now() - st.t > 600) return
+    const dx = e.changedTouches[0].clientX - st.x
+    const dy = e.changedTouches[0].clientY - st.y
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return
+    if (dx > 0) goPrev()
+    else goNext()
+  }
+
   return (
-    <div className="today-screen">
+    <div className="today-screen" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <TodayNotes />
 
       <div className="day-nav">
-        <button className="icon-btn" disabled={!prev} onClick={() => setViewed(prev!)} aria-label="Предыдущий день">
+        <button className="icon-btn" disabled={!prev} onClick={goPrev} aria-label="Предыдущий день">
           ‹
         </button>
         <div className="day-title">
@@ -56,14 +88,14 @@ export function MainScreen() {
         <button
           className="icon-btn"
           disabled={!next}
-          onClick={() => setViewed(next === today ? null : next!)}
+          onClick={goNext}
           aria-label="Следующий день"
         >
           ›
         </button>
       </div>
 
-      <div className="today-list">
+      <div key={day} className={'today-list' + (slide ? ' slide-' + slide : '')} onAnimationEnd={() => setSlide(null)}>
         {adding === 'today' && (
           <AddForm
             label="Задача на сегодня"
@@ -118,7 +150,14 @@ export function MainScreen() {
             <button onClick={() => setPicking(true)}>☰ Выбрать</button>
           </>
         ) : (
-          <button onClick={() => setViewed(null)}>К сегодня</button>
+          <button
+            onClick={() => {
+              setSlide('from-right')
+              setViewed(null)
+            }}
+          >
+            К сегодня
+          </button>
         )}
       </div>
     </div>
